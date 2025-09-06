@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración - Stock Baire</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+        }
+        
+        .sidebar {
+            width: 260px;
+            transition: all 0.3s ease;
+            height: 100vh;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            margin-left: 260px;
+            transition: all 0.3s ease;
+            min-height: 100vh;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                transform: translateX(-100%);
+                position: fixed;
+                z-index: 50;
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .sidebar .menu-text {
+                display: inline;
+            }
+            
+            .mobile-menu-btn {
+                display: block;
+            }
+        }
+        
+        .card {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            transform: translateY(-5px);
+        }
+        
+        .product-image-preview {
+            height: 150px;
+            object-fit: contain;
+            background-color: #f9fafb;
+            border-radius: 8px;
+        }
+        
+        .stats-card {
+            border-left: 4px solid;
+        }
+        
+        .stats-card.sales {
+            border-left-color: #10b981;
+        }
+        
+        .stats-card.products {
+            border-left-color: #3b82f6;
+        }
+        
+        .stats-card.users {
+            border-left-color: #8b5cf6;
+        }
+        
+        .stats-card.orders {
+            border-left-color: #f59e0b;
+        }
+        
+        .login-container {
+            background: linear-gradient(135deg, #1f2c51 0%, #1abc9c 100%);
+            min-height: 100vh;
+        }
+        
+        .login-form {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.3s;
+            max-width: 90%;
+        }
+        
+        .notification.success {
+            background-color: #10b981;
+        }
+        
+        .notification.error {
+            background-color: #ef4444;
+        }
+        
+        .notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .connection-status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 1000;
+        }
+        
+        .connection-status.connected {
+            background-color: #10b981;
+            color: white;
+        }
+        
+        .connection-status.disconnected {
+            background-color: #ef4444;
+            color: white;
+        }
+        
+        .real-time-badge {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+        
+        .firebase-console {
+            background-color: #f3f4f6;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 8px;
+            border-left: 3px solid;
+            background-color: white;
+            word-break: break-word;
+        }
+        
+        .log-entry.success {
+            border-left-color: #10b981;
+        }
+        
+        .log-entry.error {
+            border-left-color: #ef4444;
+        }
+        
+        .log-entry.info {
+            border-left-color: #3b82f6;
+        }
+        
+        .mobile-menu-btn {
+            display: none;
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            z-index: 40;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .mobile-menu-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 30;
+        }
+        
+        .mobile-menu-overlay.active {
+            display: block;
+        }
+        
+        .menu-item {
+            transition: all 0.2s ease;
+            border-left: 4px solid transparent;
+        }
+        
+        .menu-item:hover {
+            background-color: #f3f4f6;
+        }
+        
+        .menu-item.active {
+            background-color: #eef2ff;
+            border-left-color: #4f46e5;
+            color: #4f46e5;
+        }
+        
+        .menu-item.active i {
+            color: #4f46e5;
+        }
+        
+        /* Better table responsiveness */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* Improved scrollbar for logs */
+        .firebase-console::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .firebase-console::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+        
+        .firebase-console::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+        
+        .firebase-console::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        
+        /* Better focus styles */
+        button:focus, input:focus, select:focus, textarea:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+        }
+        
+        /* Animation for notification */
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Better active states */
+        button:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Notification -->
+    <div id="notification" class="notification hidden"></div>
+    
+    <!-- Connection Status -->
+    <div id="connectionStatus" class="connection-status hidden">
+        <i class="fas fa-wifi mr-2"></i>
+        <span id="connectionText">Conectando...</span>
+    </div>
+
+    <!-- Login Section -->
+    <div id="loginSection" class="login-container flex items-center justify-center p-4">
+        <div class="login-form w-full max-w-md p-8" data-aos="zoom-in">
+            <div class="text-center mb-8">
+                <img src="http://static.photos/technology/200x200/1" alt="Logo Stock Baire" class="h-20 w-20 mx-auto rounded-full mb-4 border-4 border-white shadow-lg">
+                <h1 class="text-3xl font-bold text-gray-800">Stock Baire</h1>
+                <p class="text-gray-600">Panel de Administración</p>
+            </div>
+            
+            <form id="loginForm">
+                <div class="mb-4">
+                    <label for="email" class="block text-gray-700 text-sm font-medium mb-2">Correo Electrónico</label>
+                    <input type="email" id="email" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                </div>
+                
+                <div class="mb-6">
+                    <label for="password" class="block text-gray-700 text-sm font-medium mb-2">Contraseña</label>
+                    <input type="password" id="password" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                    <p class="text-xs text-gray-500 mt-1">Usa <strong>admin@stockbaire.com</strong> y <strong>admin123</strong> para demo</p>
+                </div>
+                
+                <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 flex items-center justify-center">
+                    <i class="fas fa-sign-in-alt mr-2"></i>
+                    Iniciar Sesión
+                </button>
+                
+                <div id="loginError" class="mt-4 text-red-600 text-center hidden">
+                    <i class="fas fa-exclamation-circle mr-2"></i>
+                    <span>Credenciales incorrectas. Intenta nuevamente.</span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Panel (hidden by default) -->
+    <div id="adminPanel" class="hidden">
+        <!-- Mobile Menu Button -->
+        <button id="mobileMenuBtn" class="mobile-menu-btn">
+            <i class="fas fa-bars text-gray-800"></i>
+        </button>
+        
+        <div id="mobileMenuOverlay" class="mobile-menu-overlay"></div>
+        
+        <!-- Sidebar -->
+        <div id="sidebar" class="sidebar fixed inset-y-0 left-0 bg-white shadow-lg z-40">
+            <div class="flex items-center justify-center h-16 px-4 bg-indigo-600">
+                <h1 class="text-white font-bold text-xl">Stock Baire</h1>
+            </div>
+            
+            <nav class="mt-6 px-2">
+                <a href="#" class="menu-item active flex items-center px-4 py-3 text-gray-700 bg-indigo-50 border-r-4 border-indigo-600">
+                    <i class="fas fa-home mr-3 text-indigo-600"></i>
+                    <span class="menu-text">Dashboard</span>
+                </a>
+                <a href="#products" class="menu-item flex items-center px-4 py-3 text-gray-500 hover:bg-gray-50">
+                    <i class="fas fa-box mr-3"></i>
+                    <span class="menu-text">Productos</span>
+                </a>
+                <a href="#monitor" class="menu-item flex items-center px-4 py-3 text-gray-500 hover:bg-gray-50">
+                    <i class="fas fa-chart-line mr-3"></i>
+                    <span class="menu-text">Monitoreo</span>
+                </a>
+                <a href="#settings" class="menu-item flex items-center px-4 py-3 text-gray-500 hover:bg-gray-50">
+                    <i class="fas fa-cog mr-3"></i>
+                    <span class="menu-text">Configuración</span>
+                </a>
+                <a href="#" id="logoutBtn" class="menu-item flex items-center px-4 py-3 text-gray-500 hover:bg-gray-50 mt-10">
+                    <i class="fas fa-sign-out-alt mr-3"></i>
+                    <span class="menu-text">Cerrar Sesión</span>
+                </a>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <header class="bg-white shadow">
+                <div class="flex justify-between items-center px-6 py-4">
+                    <div>
+                        <h2 class="text-2xl font-semibold text-gray-800">Panel de Administración</h2>
+                        <p class="text-gray-600">Gestiona tu tienda online</p>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="mr-4 text-right">
+                            <p class="text-sm text-gray-800">Administrador</p>
+                            <p id="userEmail" class="text-xs text-gray-600 truncate max-w-[180px]">usuario@example.com</p>
+                        </div>
+                        <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                            <i class="fas fa-user text-indigo-600"></i>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Content -->
+            <main class="p-4 md:p-6">
+                <!-- Stats Overview -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6 md:mb-8">
+                    <div class="stats-card sales bg-white p-4 md:p-5 rounded-lg shadow" data-aos="fade-up" data-aos-delay="100">
+                        <div class="flex items-center">
+                            <div class="p-2 md:p-3 rounded-full bg-green-100 text-green-600 mr-3 md:mr-4">
+                                <i class="fas fa-dollar-sign"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">Ventas Hoy</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-gray-800">$1,240</h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card products bg-white p-4 md:p-5 rounded-lg shadow" data-aos="fade-up" data-aos-delay="200">
+                        <div class="flex items-center">
+                            <div class="p-2 md:p-3 rounded-full bg-blue-100 text-blue-600 mr-3 md:mr-4">
+                                <i class="fas fa-box"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">Total Productos</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-gray-800" id="totalProducts">0</h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card users bg-white p-4 md:p-5 rounded-lg shadow" data-aos="fade-up" data-aos-delay="300">
+                        <div class="flex items-center">
+                            <div class="p-2 md:p-3 rounded-full bg-purple-100 text-purple-600 mr-3 md:mr-4">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">Clientes</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-gray-800">128</h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card orders bg-white p-4 md:p-5 rounded-lg shadow" data-aos="fade-up" data-aos-delay="400">
+                        <div class="flex items-center">
+                            <div class="p-2 md:p-3 rounded-full bg-yellow-100 text-yellow-600 mr-3 md:mr-4">
+                                <i class="fas fa-shopping-bag"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">Pedidos Pendientes</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-gray-800">12</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Products Management -->
+                <div id="productsSection" class="bg-white rounded-lg shadow mb-6 md:mb-8">
+                    <div class="px-4 md:px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-800">Gestión de Productos</h3>
+                            <p class="text-sm text-gray-600">Añade, edita o elimina productos de tu tienda</p>
+                        </div>
+                        <span class="real-time-badge bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">
+                            <i class="fas fa-circle mr-1"></i> Tiempo real
+                        </span>
+                    </div>
+                    
+                    <div class="p-4 md:p-6">
+                        <!-- Product Form -->
+                        <form id="productForm" class="mb-6 md:mb-8">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
+                                <div>
+                                    <label for="productName" class="block text-sm font-medium text-gray-700 mb-2">Nombre del Producto</label>
+                                    <input type="text" id="productName" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                                </div>
+                                
+                                <div>
+                                    <label for="productCategory" class="block text-sm font-medium text-gray-700 mb-2">Categoría</label>
+                                    <select id="productCategory" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                                        <option value="">Seleccione una categoría</option>
+                                        <option value="phones">Teléfonos</option>
+                                        <option value="laptops">Laptops</option>
+                                        <option value="watches">Smartwatches</option>
+                                        <option value="electronics">Electrónica</option>
+                                        <option value="home">Hogar</option>
+                                    </select>
+                                </div>
+                                
+                                <div>
+                                    <label for="productPrice" class="block text-sm font-medium text-gray-700 mb-2">Precio (USD)</label>
+                                    <input type="number" id="productPrice" step="0.01" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                                </div>
+                                
+                                <div>
+                                    <label for="productOldPrice" class="block text-sm font-medium text-gray-700 mb-2">Precio Anterior (opcional)</label>
+                                    <input type="number" id="productOldPrice" step="0.01" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150">
+                                </div>
+                                
+                                <div>
+                                    <label for="productImage" class="block text-sm font-medium text-gray-700 mb-2">URL de la Imagen</label>
+                                    <input type="url" id="productImage" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                                </div>
+                                
+                                <div>
+                                    <label for="productStatus" class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                                    <select id="productStatus" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required>
+                                        <option value="active">Activo</option>
+                                        <option value="hidden">Oculto</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4 md:mb-6">
+                                <label for="productDescription" class="block text-sm font-medium text-gray-700 mb-2">Descripción del Producto</label>
+                                <textarea id="productDescription" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150" required></textarea>
+                            </div>
+                            
+                            <div class="flex flex-col md:flex-row gap-4 mb-4 md:mb-6">
+                                <div class="flex-shrink-0">
+                                    <img id="imagePreview" src="https://via.placeholder.com/300x200?text=Imagen+del+Producto" alt="Vista previa" class="product-image-preview w-full md:w-auto">
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-600">Vista previa de la imagen</p>
+                                    <p class="text-xs text-gray-500 mt-1">La imagen debe estar optimizada para la web (recomendado: 600x400px)</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex flex-col sm:flex-row gap-3">
+                                <button type="submit" class="bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 flex items-center justify-center">
+                                    <i class="fas fa-plus-circle mr-2"></i> Añadir Producto
+                                </button>
+                                <button type="button" id="cancelEdit" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition duration-150 flex items-center justify-center hidden">
+                                    Cancelar Edición
+                                </button>
+                            </div>
+                        </form>
+                        
+                        <!-- Products List -->
+                        <div>
+                            <h4 class="text-md font-medium text-gray-800 mb-3 md:mb-4">Lista de Productos</h4>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 md:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Producto</th>
+                                            <th class="px-4 md:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Categoría</th>
+                                            <th class="px-4 md:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Precio</th>
+                                            <th class="px-4 md:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                                            <th class="px-4 md:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="productsList" class="bg-white divide-y divide-gray-200">
+                                        <!-- Products will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Firebase Monitor Section -->
+                <div id="monitorSection" class="bg-white rounded-lg shadow mb-8 hidden">
+                    <div class="px-6 py-4 border-b border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-800">Monitoreo de Firebase</h3>
+                        <p class="text-sm text-gray-600">Verifica en tiempo real el estado de tu base de datos</p>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="mb-6">
+                            <h4 class="text-md font-medium text-gray-800 mb-3">Estado de Conexión</h4>
+                            <div id="firebaseStatus" class="flex items-center p-4 bg-gray-100 rounded-lg">
+                                <div id="statusIndicator" class="h-3 w-3 rounded-full bg-yellow-500 mr-3"></div>
+                                <span id="statusText">Verificando conexión con Firebase...</span>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h4 class="text-md font-medium text-gray-800 mb-3">Registro de Actividad</h4>
+                            <div class="firebase-console">
+                                <div id="firebaseLogs">
+                                    <div class="log-entry info">
+                                        <span class="text-gray-500">[Sistema] Inicializando panel de administración...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-md font-medium text-gray-800 mb-3">Acciones Rápidas</h4>
+                            <div class="flex flex-wrap gap-3">
+                                <button id="testConnectionBtn" class="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-150 flex items-center">
+                                    <i class="fas fa-plug mr-2"></i> Probar Conexión
+                                </button>
+                                <button id="clearLogsBtn" class="bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition duration-150 flex items-center">
+                                    <i class="fas fa-broom mr-2"></i> Limpiar Registros
+                                </button>
+                                <button id="viewInConsoleBtn" class="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-150 flex items-center">
+                                    <i class="fas fa-external-link-alt mr-2"></i> Ver en Firebase Console
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>
+        // Initialize AOS animations
+        AOS.init({
+            duration: 800,
+            easing: 'ease-in-out',
+            once: true
+        });
+        
+        // Initialize feather icons
+        feather.replace();
+        
+        // Firebase configuration - Usando tus credenciales
+        const firebaseConfig = {
+            apiKey: "AIzaSyC27-v2CPPyJKUyJsRinPnDtjJM-A8KsIY",
+            authDomain: "stockbaire.firebaseapp.com",
+            projectId: "stockbaire",
+            storageBucket: "stockbaire.firebasestorage.app",
+            messagingSenderId: "198645000975",
+            appId: "1:198645000975:web:09ccefa529ba3fa290ac7a",
+            measurementId: "G-VLDZTWCXM8"
+        };
+        
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        
+        // Reference to products collection
+        const productsRef = db.collection("products");
+        
+        // DOM elements
+        const loginSection = document.getElementById('loginSection');
+        const adminPanel = document.getElementById('adminPanel');
+        const loginForm = document.getElementById('loginForm');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const userEmail = document.getElementById('userEmail');
+        const productForm = document.getElementById('productForm');
+        const cancelEditBtn = document.getElementById('cancelEdit');
+        const productsList = document.getElementById('productsList');
+        const totalProducts = document.getElementById('totalProducts');
+        const imagePreview = document.getElementById('imagePreview');
+        const notification = document.getElementById('notification');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionText = document.getElementById('connectionText');
+        const monitorSection = document.getElementById('monitorSection');
+        const firebaseLogs = document.getElementById('firebaseLogs');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const testConnectionBtn = document.getElementById('testConnectionBtn');
+        const clearLogsBtn = document.getElementById('clearLogsBtn');
+        const viewInConsoleBtn = document.getElementById('viewInConsoleBtn');
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const sidebar = document.getElementById('sidebar');
+        const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+        
+        // Current editing product ID
+        let editingProductId = null;
+        
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if user is logged in
+            const user = JSON.parse(localStorage.getItem('adminUser'));
+            if (user && user.email) {
+                showAdminPanel(user.email);
+                initializeFirebaseMonitoring();
+            }
+            
+            // Login form submission
+            loginForm.addEventListener('submit', handleLogin);
+            
+            // Logout button
+            logoutBtn.addEventListener('click', handleLogout);
+            
+            // Product form submission
+            productForm.addEventListener('submit', handleProductSubmit);
+            
+            // Cancel edit button
+            cancelEditBtn.addEventListener('click', resetProductForm);
+            
+            // Image preview
+            document.getElementById('productImage').addEventListener('input', function() {
+                imagePreview.src = this.value || 'https://via.placeholder.com/300x200?text=Imagen+del+Producto';
+            });
+            
+            // Monitor buttons
+            testConnectionBtn.addEventListener('click', testFirebaseConnection);
+            clearLogsBtn.addEventListener('click', clearLogs);
+            viewInConsoleBtn.addEventListener('click', viewInConsole);
+            
+            // Mobile menu
+            mobileMenuBtn.addEventListener('click', toggleSidebar);
+            mobileMenuOverlay.addEventListener('click', toggleSidebar);
+            
+            // Navigation
+            document.querySelectorAll('.menu-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    if(this.getAttribute('href') !== '#') {
+                        e.preventDefault();
+                    }
+                    
+                    const target = this.getAttribute('href').substring(1);
+                    
+                    // Update active menu item
+                    document.querySelectorAll('.menu-item').forEach(i => {
+                        i.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    
+                    if (target === 'monitor') {
+                        document.getElementById('productsSection').classList.add('hidden');
+                        monitorSection.classList.remove('hidden');
+                    } else if (target === 'products') {
+                        monitorSection.classList.add('hidden');
+                        document.getElementById('productsSection').classList.remove('hidden');
+                    }
+                    
+                    // Close sidebar on mobile
+                    if(window.innerWidth <= 768) {
+                        toggleSidebar();
+                    }
+                });
+            });
+            
+            // Close sidebar when clicking outside on desktop
+            document.addEventListener('click', function(e) {
+                if(window.innerWidth > 768) return;
+                if(!sidebar.contains(e.target) && e.target !== mobileMenuBtn) {
+                    sidebar.classList.remove('active');
+                    mobileMenuOverlay.classList.remove('active');
+                }
+            });
+        });
+        
+        function toggleSidebar() {
+            sidebar.classList.toggle('active');
+            mobileMenuOverlay.classList.toggle('active');
+        }
+        
+        function addLog(message, type = 'info') {
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            logEntry.innerHTML = `<span class="text-gray-500">[${timestamp}]</span> ${message}`;
+            
+            firebaseLogs.appendChild(logEntry);
+            firebaseLogs.scrollTop = firebaseLogs.scrollHeight;
+        }
+        
+        function initializeFirebaseMonitoring() {
+            // Monitor connection state
+            firebase.firestore().enableNetwork()
+                .then(() => {
+                    statusIndicator.className = 'h-3 w-3 rounded-full bg-green-500 mr-3';
+                    statusText.textContent = 'Conectado a Firebase Firestore';
+                    connectionStatus.className = 'connection-status connected';
+                    connectionText.innerHTML = '<i class="fas fa-wifi mr-2"></i> Conectado a Firebase';
+                    connectionStatus.classList.remove('hidden');
+                    
+                    addLog('Conexión establecida con Firebase Firestore', 'success');
+                    
+                    // Cargar productos después de confirmar la conexión
+                    loadProducts();
+                })
+                .catch((error) => {
+                    statusIndicator.className = 'h-3 w-3 rounded-full bg-red-500 mr-3';
+                    statusText.textContent = 'Error de conexión: ' + error.message;
+                    connectionStatus.className = 'connection-status disconnected';
+                    connectionText.innerHTML = '<i class="fas fa-wifi-slash mr-2"></i> Error de conexión';
+                    connectionStatus.classList.remove('hidden');
+                    
+                    addLog('Error de conexión: ' + error.message, 'error');
+                });
+            
+            // Listen for connection state changes
+            firebase.firestore().onSnapshotsInSync(() => {
+                statusIndicator.className = 'h-3 w-3 rounded-full bg-green-500 mr-3';
+                statusText.textContent = 'Sincronizado con Firebase Firestore';
+                connectionStatus.className = 'connection-status connected';
+                connectionText.innerHTML = '<i class="fas fa-wifi mr-2"></i> Sincronizado';
+                
+                addLog('Datos sincronizados con Firebase', 'success');
+            });
+        }
+        
+        function testFirebaseConnection() {
+            addLog('Probando conexión con Firebase...', 'info');
+            
+            // Try to write a test document
+            const testRef = db.collection('test').doc('connection_test');
+            
+            testRef.set({
+                test: true,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            })
+            .then(() => {
+                addLog('Conexión exitosa: Escritura verificada', 'success');
+                
+                // Now try to read it back
+                return testRef.get();
+            })
+            .then((doc) => {
+                if (doc.exists) {
+                    addLog('Conexión exitosa: Lectura verificada', 'success');
+                    
+                    // Clean up
+                    return testRef.delete();
+                } else {
+                    addLog('Error: No se pudo leer el documento de prueba', 'error');
+                }
+            })
+            .then(() => {
+                addLog('Limpieza completada: Documento de prueba eliminado', 'info');
+            })
+            .catch((error) => {
+                addLog('Error de conexión: ' + error.message, 'error');
+            });
+        }
+        
+        function clearLogs() {
+            firebaseLogs.innerHTML = '';
+            addLog('Registros limpiados', 'info');
+        }
+        
+        function viewInConsole() {
+            window.open('https://console.firebase.google.com/', '_blank');
+        }
+        
+        function showNotification(message, type = 'success') {
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+            
+            // Also add to logs
+            addLog(message, type);
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        function handleLogin(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            // Simple authentication (replace with Firebase Auth in production)
+            if (email === 'admin@stockbaire.com' && password === 'admin123') {
+                const user = { email: email };
+                localStorage.setItem('adminUser', JSON.stringify(user));
+                showAdminPanel(email);
+                initializeFirebaseMonitoring();
+                showNotification('Sesión iniciada correctamente');
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+                showNotification('Credenciales incorrectas', 'error');
+            }
+        }
+        
+        function handleLogout() {
+            localStorage.removeItem('adminUser');
+            adminPanel.classList.add('hidden');
+            loginSection.classList.remove('hidden');
+            resetProductForm();
+            showNotification('Sesión cerrada correctamente');
+        }
+        
+        function showAdminPanel(email) {
+            userEmail.textContent = email;
+            loginSection.classList.add('hidden');
+            adminPanel.classList.remove('hidden');
+        }
+        
+        function handleProductSubmit(e) {
+            e.preventDefault();
+            
+            const product = {
+                name: document.getElementById('productName').value,
+                category: document.getElementById('productCategory').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                oldPrice: document.getElementById('productOldPrice').value ? parseFloat(document.getElementById('productOldPrice').value) : null,
+                image: document.getElementById('productImage').value,
+                status: document.getElementById('productStatus').value,
+                description: document.getElementById('productDescription').value,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            
+            addLog(`Intentando ${editingProductId ? 'actualizar' : 'añadir'} producto: ${product.name}`, 'info');
+            
+            if (editingProductId) {
+                // Update existing product
+                productsRef.doc(editingProductId).update(product)
+                    .then(() => {
+                        showNotification('Producto actualizado correctamente');
+                        addLog(`Producto actualizado: ${product.name} (ID: ${editingProductId})`, 'success');
+                        resetProductForm();
+                    })
+                    .catch((error) => {
+                        console.error("Error updating product: ", error);
+                        showNotification('Error al actualizar el producto', 'error');
+                        addLog(`Error al actualizar producto: ${error.message}`, 'error');
+                    });
+            } else {
+                // Add new product
+                productsRef.add(product)
+                    .then((docRef) => {
+                        showNotification('Producto añadido correctamente');
+                        addLog(`Producto añadido: ${product.name} (ID: ${docRef.id})`, 'success');
+                        resetProductForm();
+                    })
+                    .catch((error) => {
+                        console.error("Error adding product: ", error);
+                        showNotification('Error al añadir el producto', 'error');
+                        addLog(`Error al añadir producto: ${error.message}`, 'error');
+                    });
+            }
+        }
+        
+        function resetProductForm() {
+            productForm.reset();
+            editingProductId = null;
+            cancelEditBtn.classList.add('hidden');
+            document.querySelector('button[type="submit"]').innerHTML = '<i class="fas fa-plus-circle mr-2"></i> Añadir Producto';
+            imagePreview.src = 'https://via.placeholder.com/300x200?text=Imagen+del+Producto';
+        }
+        
+        function loadProducts() {
+            addLog('Cargando productos desde Firebase...', 'info');
+            
+            productsRef.orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+                productsList.innerHTML = '';
+                let count = 0;
+                
+                snapshot.forEach((doc) => {
+                    count++;
+                    const product = doc.data();
+                    const productRow = document.createElement('tr');
+                    
+                    productRow.innerHTML = `
+                        <td class="px-4 md:px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-10 w-10">
+                                    <img class="h-10 w-10 object-contain" src="${product.image}" alt="${product.name}">
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm font-medium text-gray-900">${product.name}</div>
+                                    <div class="text-xs text-gray-500 truncate max-w-[150px] md:max-w-none">${product.description.substring(0, 50)}...</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 md:px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-gray-900">${getCategoryName(product.category)}</div>
+                        </td>
+                        <td class="px-4 md:px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm text-gray-900">$${product.price.toFixed(2)}</div>
+                            ${product.oldPrice ? `<div class="text-xs text-gray-500 line-through">$${product.oldPrice.toFixed(2)}</div>` : ''}
+                        </td>
+                        <td class="px-4 md:px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${product.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
+                                ${product.status === 'active' ? 'Activo' : 'Oculto'}
+                            </span>
+                        </td>
+                        <td class="px-4 md:px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button class="text-indigo-600 hover:text-indigo-900 mr-3 edit-product" data-id="${doc.id}">
+                                <i class="fas fa-edit mr-1"></i>
+                                <span class="hidden md:inline">Editar</span>
+                            </button>
+                            <button class="text-red-600 hover:text-red-900 delete-product" data-id="${doc.id}">
+                                <i class="fas fa-trash-alt mr-1"></i>
+                                <span class="hidden md:inline">Eliminar</span>
+                            </button>
+                        </td>
+                    `;
+                    
+                    productsList.appendChild(productRow);
+                });
+                
+                totalProducts.textContent = count;
+                
+                // Add event listeners to edit and delete buttons
+                document.querySelectorAll('.edit-product').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const productId = e.currentTarget.getAttribute('data-id');
+                        editProduct(productId);
+                    });
+                });
+                
+                document.querySelectorAll('.delete-product').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const productId = e.currentTarget.getAttribute('data-id');
+                        deleteProduct(productId);
+                    });
+                });
+                
+                addLog(`Productos cargados: ${count} productos encontrados`, 'success');
+            }, (error) => {
+                addLog(`Error al cargar productos: ${error.message}`, 'error');
+            });
+        }
+        
+        function editProduct(productId) {
+            addLog(`Cargando producto para edición: ${productId}`, 'info');
+            
+            productsRef.doc(productId).get().then((doc) => {
+                if (doc.exists) {
+                    const product = doc.data();
+                    
+                    document.getElementById('productName').value = product.name;
+                    document.getElementById('productCategory').value = product.category;
+                    document.getElementById('productPrice').value = product.price;
+                    document.getElementById('productOldPrice').value = product.oldPrice || '';
+                    document.getElementById('productImage').value = product.image;
+                    document.getElementById('productStatus').value = product.status;
+                    document.getElementById('productDescription').value = product.description;
+                    
+                    imagePreview.src = product.image;
+                    
+                    editingProductId = productId;
+                    cancelEditBtn.classList.remove('hidden');
+                    document.querySelector('button[type="submit"]').innerHTML = '<i class="fas fa-save mr-2"></i> Guardar Cambios';
+                    
+                    // Scroll to form
+                    productForm.scrollIntoView({ behavior: 'smooth' });
+                    
+                    addLog(`Producto cargado para edición: ${product.name}`, 'success');
+                }
+            }).catch((error) => {
+                addLog(`Error al cargar producto: ${error.message}`, 'error');
+            });
+        }
+        
+        function deleteProduct(productId) {
+            if (confirm('¿Estás seguro de que deseas eliminar este producto?')) {
+                addLog(`Eliminando producto: ${productId}`, 'info');
+                
+                productsRef.doc(productId).delete()
+                    .then(() => {
+                        showNotification('Producto eliminado correctamente');
+                        addLog(`Producto eliminado: ${productId}`, 'success');
+                    })
+                    .catch((error) => {
+                        console.error("Error deleting product: ", error);
+                        showNotification('Error al eliminar el producto', 'error');
+                        addLog(`Error al eliminar producto: ${error.message}`, 'error');
+                    });
+            }
+        }
+        
+        function getCategoryName(category) {
+            const categories = {
+                'phones': 'Teléfonos',
+                'laptops': 'Laptops',
+                'watches': 'Smartwatches',
+                'electronics': 'Electrónica',
+                'home': 'Hogar'
+            };
+            
+            return categories[category] || category;
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', function() {
+            if(window.innerWidth > 768) {
+                sidebar.classList.remove('active');
+                mobileMenuOverlay.classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>
